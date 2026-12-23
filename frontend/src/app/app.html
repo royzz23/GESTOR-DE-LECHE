@@ -1,0 +1,293 @@
+@if (!panel) {
+  <main class="login">
+    <aside>
+      <div class="brand"><i></i>Nata</div>
+      <div>
+        <small>DISTRIBUCIÓN DE LÁCTEOS</small>
+        <h1>Del almacén<br />al quiosco.</h1>
+        <p>Control de pedidos y despacho de yogur</p>
+      </div>
+      <img src="campo.svg" alt="" />
+    </aside>
+    <form (ngSubmit)="login()">
+      <small>ACCESO AL SISTEMA</small>
+      <h2>Iniciar sesión</h2>
+      <label
+        >Usuario<input name="usuario" [(ngModel)]="usuario" required autocomplete="username"
+      /></label>
+      <label for="clave" class="etiqueta-clave">Contraseña</label>
+      <div class="campo-clave">
+        <input
+          id="clave"
+          name="clave"
+          [(ngModel)]="clave"
+          [type]="claveVisible ? 'text' : 'password'"
+          required
+          autocomplete="current-password"
+        />
+        <button type="button" (click)="claveVisible = !claveVisible"
+          [attr.aria-label]="claveVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [title]="claveVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            @if (claveVisible) { <path d="M3 3L21 21" /> }
+          </svg>
+        </button>
+      </div>
+      @if (error) {
+        <p role="alert">{{ error }}</p>
+      }
+      <button [disabled]="ocupado">Ingresar →</button>
+      <p class="muted">La cuenta determina tu sede y tus permisos.</p>
+    </form>
+  </main>
+} @else {
+  @let u = panel.usuario;
+  <main class="layout">
+    <aside>
+      <div class="brand"><i></i>Nata</div>
+      <small>OPERACIONES</small>
+      @for (n of ['Pedidos', 'Inventario', 'Resumen']; track n) {
+        @if (n !== 'Resumen' || u.rol === 'Auditoría') {
+          <button [class.active]="pantalla === n" (click)="ir(n)">{{ n }}</button>
+        }
+      }
+      <footer>
+        <b>{{ u.rol === 'Despacho' ? 'Despachador' : u.usuario }}</b>
+        <p>{{ u.rol === 'Despacho' ? u.usuario : u.rol }} · {{ u.sede }}</p>
+        <button (click)="salir()">Cerrar sesión ↗</button>
+      </footer>
+    </aside>
+    <section>
+      <header>
+        <span>Distribución &nbsp; / &nbsp; {{ pantalla }}</span
+        ><b>● &nbsp; Sede {{ u.sede }}</b>
+      </header>
+      @if (error) {
+        <p role="alert">{{ error }}</p>
+      }
+      @if (aviso) {
+        <p class="ok">{{ aviso }}</p>
+      }
+      @if (editar) {
+        <button class="link" (click)="ir('Pedidos')">← Pedidos</button>
+        <h2>{{ form.id ? 'Corregir solicitud' : 'Nuevo pedido' }}</h2>
+        <form class="card" (ngSubmit)="guardar('enviar')">
+          <label
+            >Quiosco o cliente<input
+              name="cliente"
+              [(ngModel)]="form.cliente"
+              maxlength="90"
+              required
+          /></label>
+          <label
+            >Documento de origen<input
+              name="doc"
+              [(ngModel)]="form.documento"
+              maxlength="60"
+              required
+          /></label>
+          <label
+            >Fecha de despacho<input type="date" name="fecha" [(ngModel)]="form.fecha" required
+          /></label>
+          <label
+            >Cajas completas de yogur<input
+              type="number"
+              min="1"
+              step="1"
+              name="n"
+              [(ngModel)]="form.cajas"
+              required
+          /></label>
+          <p class="ok">Disponibles para esa fecha · {{ total(form.fecha) }} cajas</p>
+          <button [disabled]="ocupado">Enviar a revisión →</button>
+        </form>
+      } @else if (pedido && detalle) {
+        @let p = pedido;
+        <button class="link" (click)="ir('Pedidos')">← Pedidos</button>
+        <h2>Pedido #{{ p.id }} · {{ p.cliente }}</h2>
+        <article>
+          <small>{{ p.estado }} · V{{ p.version }}</small>
+          <h3>{{ p.cajas }} cajas de yogur</h3>
+          <p>
+            {{ p.documento }} · Despacho {{ p.fecha | date: 'dd/MM/yyyy' }} · Registrado por
+            {{ p.usuario }}
+          </p>
+          @if (p.estado === 'En revisión') {
+            <p class="ok">
+              Asignación estimada &nbsp; {{ plan(p) || 'Sin lotes disponibles' }}
+              @if (total(p.fecha) < p.cajas) {
+                · Faltan {{ p.cajas - total(p.fecha) }} cajas
+              }
+            </p>
+            @if (u.rol === 'Despacho' && u.id !== p.autor) {
+              @if (!devolver) {
+                <button [disabled]="ocupado" (click)="guardar('confirmar')">
+                  Confirmar despacho
+                </button>
+                <button class="link" (click)="devolver = true">Devolver para corrección</button>
+              } @else {
+                <label>Motivo<input [(ngModel)]="motivo" maxlength="300" /></label
+                ><button [disabled]="!motivo.trim() || ocupado" (click)="guardar('devolver')">
+                  Devolver</button
+                ><button class="link" (click)="devolver = false">Cancelar</button>
+              }
+            }
+          }
+          @if (p.estado === 'Devuelto' && p.autor === u.id) {
+            <button (click)="formulario(p)">Corregir pedido</button>
+          }
+          @if (detalle.movimientos.length) {
+            <h3>Comprobante #{{ p.id }}</h3>
+            <button class="link" (click)="imprimir()">Imprimir comprobante</button>
+            @for (m of detalle.movimientos; track m.codigo) {
+              <p>
+                Lote {{ m.codigo }} · {{ m.cajas }} cajas despachadas · Saldo físico {{ m.saldo }}
+              </p>
+            }
+          }
+        </article>
+        <article>
+          <h3>Historial</h3>
+          @for (h of detalle.historial; track $index) {
+            <p>
+              {{ h.momento }} · {{ h.usuario }} · {{ h.accion }} v{{ h.version }} {{ h.motivo }}
+            </p>
+          }
+          <h3>Documentos y versiones</h3>
+          @for (v of detalle.versiones; track v.revision) {
+            <p>
+              V{{ v.revision }} · {{ v.documento }} · {{ v.cliente }} · {{ v.fecha }} ·
+              {{ v.cajas }} cajas
+            </p>
+          }
+        </article>
+      } @else if (pantalla === 'Pedidos') {
+        <div class="row">
+          <h2>Pedidos</h2>
+          <div>
+            <button class="link" (click)="actualizar()">↻ Actualizar</button>
+            @if (u.rol === 'Almacén') {
+              <button (click)="formulario()">+ Nuevo pedido</button>
+            }
+          </div>
+        </div>
+        <div class="stats">
+          <article>
+            En revisión<strong>{{ pendientes }}</strong>
+          </article>
+          <article>
+            Pedidos registrados<strong>{{ panel.pedidos.length }}</strong>
+          </article>
+          <article>
+            Cajas libres al {{ fecha | date: 'dd/MM' }}<strong>{{ total(fecha) }}</strong>
+          </article>
+        </div>
+        <article>
+          <div class="row">
+            <h3>Expedientes</h3>
+            <input
+              placeholder="Buscar pedido o cliente…"
+              aria-label="Buscar"
+              [(ngModel)]="filtro"
+            />
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Pedido</th>
+                <th>Cliente</th>
+                <th>Despacho</th>
+                <th>Cajas</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of lista; track p.id) {
+                <tr (click)="abrir(p)">
+                  <td>#{{ p.id }}</td>
+                  <td>
+                    <b>{{ p.cliente }}</b
+                    ><br />{{ p.documento }}
+                  </td>
+                  <td>{{ p.fecha | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ p.cajas }}</td>
+                  <td>
+                    <span class="tag" [class.wait]="p.estado !== 'Confirmado'">{{ p.estado }}</span>
+                  </td>
+                  <td><button class="link">Ver →</button></td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">Sin resultados</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      } @else if (pantalla === 'Inventario') {
+        <h2>Inventario</h2>
+        <article>
+          <div class="row">
+            <h3>{{ total(fecha) }} cajas disponibles</h3>
+            <label>Simular despacho<input type="date" [(ngModel)]="fecha" /></label>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Lote</th>
+                <th>Retiro</th>
+                <th>Físicas</th>
+                <th>Reservadas</th>
+                <th>Libres</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of panel.lotes; track l.codigo) {
+                <tr>
+                  <td>{{ l.codigo }}</td>
+                  <td>{{ l.retiro | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ l.fisicas }}</td>
+                  <td>{{ l.reservas }}</td>
+                  <td>{{ libres(l, fecha) }}</td>
+                  <td>
+                    {{
+                      l.bloqueado
+                        ? 'Bloqueado'
+                        : l.retiro <= fecha
+                          ? 'Retirado'
+                          : libres(l, fecha)
+                            ? 'Disponible'
+                            : 'Agotado'
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      } @else {
+        <h2>Cajas por lote</h2>
+        <article>
+          <div class="row">
+            <label
+              >Desde<input type="date" [(ngModel)]="desde" (ngModelChange)="informe = ''"
+            /></label>
+            <label
+              >Hasta<input type="date" [(ngModel)]="hasta" (ngModelChange)="informe = ''"
+            /></label>
+            <button (click)="reporte()">Consultar</button>
+            @if (informe) {
+              <a [href]="descarga">Descargar CSV ↓</a>
+            }
+          </div>
+          <div class="report" [innerHTML]="informe"></div>
+        </article>
+      }
+    </section>
+  </main>
+}

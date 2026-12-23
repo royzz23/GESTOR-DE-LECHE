@@ -1,0 +1,1 @@
+{"name":"taller/despacho","require":{"php":">=8.2","ext-pdo_mysql":"*"},"autoload":{"psr-4":{"Despacho\\":"src/"}}}

@@ -1,0 +1,15 @@
+vendor/
+config/local.php
+*.log
+*.zip
+frontend/node_modules/
+frontend/.angular/
+frontend/.vscode/
+Credenciales de acceso.txt
+pruebas/comprobante.png
+
+# Material reservado para la entrega académica
+/Evidencias/
+/evidencias.md
+.env
+.env.*
